@@ -281,8 +281,9 @@ function customerHtml(b, when) {
       "This gives us time to get you settled in so your appointment can start right on time.") +
     infoBox("&#128222;", "Need to cancel or reschedule?",
       'Please call us as soon as possible at <a href="' + telHref(CONFIG.PHONE) + '" style="color:' + K.magenta + ';font-weight:bold;text-decoration:none">' +
-      esc(CONFIG.PHONE) + "</a> so we can offer your time to another guest. You can also simply reply to this email." +
-      '<div style="margin-top:12px">' + button(telHref(CONFIG.PHONE), "Call " + esc(CONFIG.PHONE), false) + "</div>") +
+      esc(CONFIG.PHONE) + "</a> so we can offer your time to another guest. You can also email us or simply reply to this email." +
+      contactTable([["Phone", CONFIG.PHONE, telHref(CONFIG.PHONE)], ["Email", CONFIG.OWNER_EMAIL, "mailto:" + CONFIG.OWNER_EMAIL]]) +
+      '<div style="margin-top:12px">' + button(telHref(CONFIG.PHONE), "&#128222; Call " + esc(CONFIG.PHONE), false) + "</div>") +
     infoBox("&#128205;", "Where to find us",
       esc(CONFIG.ADDRESS) + "<br>" + esc(CONFIG.LANDMARKS) +
       '<div style="margin-top:10px"><a href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(CONFIG.ADDRESS) +
@@ -311,20 +312,16 @@ function ownerHtml(b, when) {
     '<h1 style="margin:12px 0 4px;font-family:' + K.serif + ";font-weight:normal;font-size:30px;color:" + K.ink + '">' + esc(b.name) + "</h1>" +
     '<p style="margin:0;font-size:16px;color:' + K.muted + '">requested an appointment through your website.</p>' +
     appointmentCard(b) +
-    '<div style="margin:0 0 6px">' +
-    button(telHref(b.phone), "&#128222; Call " + first, true) +
-    button(smsHref(b.phone), "&#128172; Text", false) +
-    button("mailto:" + esc(b.email) + "?subject=" + reSubject, "&#9993; Email", false) +
+    sectionTitle("Customer contact") +
+    contactTable([["Name", b.name, ""], ["Phone", b.phone, telHref(b.phone)], ["Email", b.email, "mailto:" + b.email]]) +
+    '<div style="margin:14px 0 6px">' +
+    button(telHref(b.phone), "&#128222; Call " + esc(b.phone), true) +
+    button(smsHref(b.phone), "&#128172; Text " + esc(b.phone), false) +
+    button("mailto:" + esc(b.email) + "?subject=" + reSubject, "&#9993; Email " + esc(b.email), false) +
     "</div>" +
 
     sectionTitle("Services") + servicesList(b) +
     notesBox(b, "Customer notes") +
-
-    sectionTitle("Contact") +
-    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">' +
-    contactRow("Phone", '<a href="' + telHref(b.phone) + '" style="color:' + K.magenta + ';text-decoration:none;font-weight:bold">' + esc(b.phone) + "</a>") +
-    contactRow("Email", '<a href="mailto:' + esc(b.email) + '" style="color:' + K.magenta + ';text-decoration:none;font-weight:bold">' + esc(b.email) + "</a>") +
-    "</table>" +
 
     infoBox("&#9989;", "Next step",
       "Call, text or reply to confirm the time with " + first + ". Hitting <strong>Reply</strong> on this email writes straight to them.") +
@@ -337,9 +334,15 @@ function ownerHtml(b, when) {
     "Sent automatically by your website booking form.");
 }
 
-function contactRow(label, value) {
-  return '<tr><td width="80" style="padding:9px 0;border-bottom:1px solid ' + K.line + ";font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:" + K.muted + '">' + label + "</td>" +
-    '<td style="padding:9px 0;border-bottom:1px solid ' + K.line + ';font-size:16px">' + value + "</td></tr>";
+/** Label / value rows with the value written out in full (phone numbers and emails always visible). */
+function contactTable(rows) {
+  return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:10px">' +
+    rows.map(function (r) {
+      var value = '<span style="font-size:17px;font-weight:bold;color:' + K.ink + ';word-break:break-all">' + esc(r[1]) + "</span>";
+      if (r[2]) value = '<a href="' + esc(r[2]) + '" style="text-decoration:none">' + value + "</a>";
+      return '<tr><td width="70" valign="top" style="padding:9px 0;border-bottom:1px solid ' + K.line + ";font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:" + K.muted + '">' + r[0] + "</td>" +
+        '<td style="padding:7px 0;border-bottom:1px solid ' + K.line + '">' + value + "</td></tr>";
+    }).join("") + "</table>";
 }
 
 // Plain-text versions (shown by mail apps that don't display HTML).
@@ -364,7 +367,7 @@ function customerText(b, when) {
     "PLEASE ARRIVE " + CONFIG.ARRIVE_EARLY_MINUTES + " MINUTES EARLY so your appointment can start on time.", "",
     "NEED TO CANCEL OR RESCHEDULE?",
     "Please call us as soon as possible at " + CONFIG.PHONE + " so we can offer your time to another guest.",
-    "You can also reply to this email.", "",
+    "Email: " + CONFIG.OWNER_EMAIL + " (or just reply to this email).", "",
     "Where to find us:", CONFIG.ADDRESS, CONFIG.LANDMARKS, "",
     CONFIG.PROMO ? CONFIG.PROMO + "\n" : "",
     CONFIG.SALON_NAME, CONFIG.PHONE].join("\n");
