@@ -19,7 +19,9 @@ var CONFIG = {
   SALON_NAME: "Bini Hair & Beauty Salon",
   PHONE: "205-587-4963",
   ADDRESS: "1220 Concord Avenue, Richmond, VA 23228 (Hungarybrook Shopping Center)",
+  LANDMARKS: "Near Parham Rd & E. Brook Rd — next to Dollar Tree and Food Lion, near the Brook Road Walmart.",
   PROMO: "20% OFF all services — grand opening special", // set to "" to hide
+  ARRIVE_EARLY_MINUTES: 5,
   TIME_ZONE: "America/New_York",
   MAX_BOOKINGS_PER_HOUR: 30, // safety cap against spam bots
 };
@@ -55,7 +57,7 @@ function doPost(e) {
       name: CONFIG.SALON_NAME + " Website",
       subject: "New booking: " + b.name + " — " + when,
       body: ownerText(b, when),
-      htmlBody: shell("New appointment request", ownerHtml(b, when)),
+      htmlBody: ownerHtml(b, when),
     });
 
     // 2. Customer confirmation — a typo'd address shouldn't lose the booking.
@@ -67,7 +69,7 @@ function doPost(e) {
         name: CONFIG.SALON_NAME,
         subject: "Your appointment request at " + CONFIG.SALON_NAME,
         body: customerText(b, when),
-        htmlBody: shell("Thank you, " + esc(b.name.split(" ")[0]) + "!", customerHtml(b, when)),
+        htmlBody: customerHtml(b, when),
       });
     } catch (mailErr) {
       customerOk = false;
@@ -150,65 +152,222 @@ function logBooking(b, customerOk) {
 }
 
 // ---------- emails ----------
+// Built with tables + inline styles: that's what Gmail, Outlook and phone mail apps render reliably.
 
-function rows(b, when, withContact) {
-  var r = [["When", esc(when)], ["Services", b.services.map(esc).join("<br>")]];
-  if (withContact) {
-    r.unshift(
-      ["Name", esc(b.name)],
-      ["Phone", '<a href="tel:' + esc(b.phone) + '">' + esc(b.phone) + "</a>"],
-      ["Email", '<a href="mailto:' + esc(b.email) + '">' + esc(b.email) + "</a>"]
-    );
-  }
-  if (b.notes) r.push(["Notes", esc(b.notes).replace(/\n/g, "<br>")]);
-  var td = "padding:10px 12px;border-bottom:1px solid #f3d6e1;";
-  return '<table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin:16px 0">' +
-    r.map(function (x) {
-      return '<tr><td style="' + td + 'color:#8a5a6e;font-size:13px;text-transform:uppercase;letter-spacing:.06em;width:90px;vertical-align:top">' +
-        x[0] + '</td><td style="' + td + 'color:#2a1520;font-size:15px">' + x[1] + "</td></tr>";
+var K = {
+  ink: "#1a0d13", plum: "#4a1f33", magenta: "#a60f55", magenta2: "#c81d6b", pink: "#f4a6c4",
+  blush: "#fdf0f4", gold: "#c9a14a", goldLight: "#e7c46d", text: "#2a1520", muted: "#8a5a6e",
+  line: "#f1dbe4", page: "#f6eef1",
+  sans: "Helvetica,Arial,sans-serif", serif: "Georgia,'Times New Roman',serif",
+};
+var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+var WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+function dateParts(iso) {
+  var p = iso.split("-").map(Number);
+  var wd = new Date(Date.UTC(p[0], p[1] - 1, p[2], 12)).getUTCDay();
+  return { mon: MONTHS[p[1] - 1].slice(0, 3).toUpperCase(), day: String(p[2]), weekday: WEEKDAYS[wd], monthName: MONTHS[p[1] - 1], year: p[0] };
+}
+
+function telHref(phone) { return "tel:" + String(phone).replace(/[^\d+]/g, ""); }
+function smsHref(phone) { return "sms:" + String(phone).replace(/[^\d+]/g, ""); }
+
+/** Full email page: header, body, footer. */
+function layout(preheader, body, footerNote) {
+  return '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head>' +
+    '<body style="margin:0;padding:0;background:' + K.page + '">' +
+    // Hidden preview text shown in the inbox list
+    '<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">' + esc(preheader) + "</div>" +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' + K.page + '"><tr><td align="center" style="padding:28px 12px">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:18px;overflow:hidden;box-shadow:0 10px 30px rgba(74,31,51,.12)">' +
+    // Header
+    '<tr><td align="center" style="background:' + K.ink + ';padding:30px 24px 24px">' +
+    '<div style="font-family:' + K.serif + ';font-style:italic;font-size:40px;line-height:1;color:' + K.pink + '">Bini</div>' +
+    '<div style="font-family:' + K.serif + ';font-size:12px;letter-spacing:5px;color:' + K.goldLight + ';margin-top:8px">HAIR &amp; BEAUTY SALON</div>' +
+    '<div style="width:60px;height:2px;background:' + K.gold + ';margin:16px auto 0;line-height:2px;font-size:0">&nbsp;</div>' +
+    "</td></tr>" +
+    // Body
+    '<tr><td style="padding:34px 32px 8px;font-family:' + K.sans + ";font-size:15px;line-height:1.6;color:" + K.text + '">' + body + "</td></tr>" +
+    // Footer
+    '<tr><td align="center" style="background:' + K.ink + ";padding:24px;font-family:" + K.sans + ';font-size:13px;line-height:1.7;color:#d9c1cc">' +
+    (footerNote ? '<div style="margin-bottom:10px;color:#f3dbe5">' + footerNote + "</div>" : "") +
+    '<div style="font-family:' + K.serif + ";font-style:italic;color:" + K.goldLight + ';font-size:15px">Beauty · Confidence · Community</div>' +
+    '<div><a href="' + telHref(CONFIG.PHONE) + '" style="color:#f3dbe5;text-decoration:none">' + esc(CONFIG.PHONE) + "</a> &nbsp;·&nbsp; " +
+    '<a href="mailto:' + esc(CONFIG.OWNER_EMAIL) + '" style="color:#f3dbe5;text-decoration:none">' + esc(CONFIG.OWNER_EMAIL) + "</a></div>" +
+    '<div style="color:#a98a97">' + esc(CONFIG.ADDRESS) + "</div>" +
+    "</td></tr></table></td></tr></table></body></html>";
+}
+
+/** Date tile + weekday/time — the visual centrepiece of both emails. */
+function appointmentCard(b) {
+  var d = dateParts(b.date);
+  return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1.5px solid ' + K.gold + ';border-radius:14px;margin:22px 0">' +
+    '<tr><td width="96" align="center" valign="middle" style="background:' + K.magenta + ';border-radius:12px 0 0 12px;padding:16px 8px">' +
+    '<div style="font-family:' + K.sans + ';font-size:13px;font-weight:bold;letter-spacing:2px;color:#ffd9e8">' + d.mon + "</div>" +
+    '<div style="font-family:' + K.serif + ';font-size:42px;line-height:1.05;color:#ffffff">' + d.day + "</div>" +
+    "</td>" +
+    '<td valign="middle" style="padding:16px 20px;background:' + K.blush + ';border-radius:0 12px 12px 0">' +
+    '<div style="font-family:' + K.sans + ";font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:" + K.muted + '">' + d.weekday + "</div>" +
+    '<div style="font-family:' + K.serif + ";font-size:26px;line-height:1.2;color:" + K.ink + '">' + formatTime(b.time) + "</div>" +
+    '<div style="font-family:' + K.sans + ";font-size:14px;color:" + K.muted + '">' + d.monthName + " " + d.day + ", " + d.year + "</div>" +
+    "</td></tr></table>";
+}
+
+function sectionTitle(text) {
+  return '<div style="font-family:' + K.sans + ";font-size:12px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:" + K.magenta + ';margin:26px 0 10px">' + text + "</div>";
+}
+
+function servicesList(b) {
+  return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">' +
+    b.services.map(function (s) {
+      var parts = s.split(" — ");
+      var item = parts.length > 1 ? parts.slice(1).join(" — ") : s;
+      var cat = parts.length > 1 ? parts[0] : "";
+      return '<tr><td style="padding:10px 0;border-bottom:1px solid ' + K.line + '">' +
+        '<span style="color:' + K.gold + ';font-size:14px">&#10022;</span>&nbsp;&nbsp;' +
+        '<span style="font-size:16px;color:' + K.text + '">' + esc(item) + "</span>" +
+        (cat ? '<span style="font-size:13px;color:' + K.muted + '"> &nbsp;·&nbsp; ' + esc(cat) + "</span>" : "") +
+        "</td></tr>";
     }).join("") + "</table>";
 }
 
-function ownerHtml(b, when) {
-  return "<p style=\"margin:0 0 8px\">You have a new appointment request from the website.</p>" +
-    rows(b, when, true) +
-    "<p style=\"margin:0\">Hit <strong>Reply</strong> to email " + esc(b.name) + ", or call " +
-    '<a href="tel:' + esc(b.phone) + '">' + esc(b.phone) + "</a> to confirm.</p>";
+function notesBox(b, label) {
+  if (!b.notes) return "";
+  return sectionTitle(label) +
+    '<div style="background:#fff8e8;border-left:4px solid ' + K.gold + ';border-radius:8px;padding:12px 16px;color:' + K.text + '">' +
+    esc(b.notes).replace(/\n/g, "<br>") + "</div>";
+}
+
+function button(href, label, primary) {
+  var bg = primary ? K.magenta : "#ffffff";
+  var color = primary ? "#ffffff" : K.magenta;
+  return '<a href="' + href + '" style="display:inline-block;background:' + bg + ";color:" + color +
+    ";border:1.5px solid " + K.magenta + ";border-radius:999px;padding:12px 22px;margin:4px 6px 4px 0;font-family:" + K.sans +
+    ';font-size:15px;font-weight:bold;text-decoration:none">' + label + "</a>";
+}
+
+function infoBox(icon, title, html) {
+  return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0"><tr>' +
+    '<td style="background:' + K.blush + ';border-radius:14px;padding:18px 20px">' +
+    '<div style="font-family:' + K.serif + ";font-size:19px;color:" + K.ink + ';margin-bottom:6px">' + icon + "&nbsp; " + title + "</div>" +
+    '<div style="font-size:15px;color:' + K.plum + '">' + html + "</div>" +
+    "</td></tr></table>";
+}
+
+function calendarLink(b) {
+  var start = b.date.replace(/-/g, "") + "T" + b.time.replace(":", "") + "00";
+  var endMin = Number(b.time.slice(0, 2)) * 60 + Number(b.time.slice(3)) + 60;
+  var end = b.date.replace(/-/g, "") + "T" + ("0" + Math.floor(endMin / 60)).slice(-2) + ("0" + (endMin % 60)).slice(-2) + "00";
+  return "https://calendar.google.com/calendar/render?action=TEMPLATE" +
+    "&text=" + encodeURIComponent("Appointment at " + CONFIG.SALON_NAME) +
+    "&dates=" + start + "/" + end + "&ctz=" + encodeURIComponent(CONFIG.TIME_ZONE) +
+    "&location=" + encodeURIComponent(CONFIG.ADDRESS) +
+    "&details=" + encodeURIComponent("Services: " + b.services.join(", ") + "\nPlease arrive " + CONFIG.ARRIVE_EARLY_MINUTES +
+      " minutes early.\nTo cancel or reschedule, call " + CONFIG.PHONE + ".");
 }
 
 function customerHtml(b, when) {
-  return "<p style=\"margin:0 0 8px\">We've received your appointment request. Here are the details:</p>" +
-    rows(b, when, false) +
-    "<p style=\"margin:0 0 8px\">We'll reach out if we need to adjust the time. Need to change or cancel? " +
-    'Just reply to this email or call us at <a href="tel:' + CONFIG.PHONE + '">' + CONFIG.PHONE + "</a>.</p>" +
+  var first = esc(b.name.split(" ")[0]);
+  var body =
+    '<h1 style="margin:0 0 6px;font-family:' + K.serif + ";font-weight:normal;font-size:30px;color:" + K.magenta + '">Thank you, ' + first + "!</h1>" +
+    '<p style="margin:0;font-size:16px;color:' + K.muted + '">We&rsquo;ve received your appointment request. We can&rsquo;t wait to see you!</p>' +
+    appointmentCard(b) +
+    sectionTitle("Your services") + servicesList(b) +
+    notesBox(b, "Your notes") +
+    '<div style="margin:22px 0 6px">' + button(calendarLink(b), "Add to Google Calendar", true) + "</div>" +
+
+    sectionTitle("Before your visit") +
+    infoBox("&#9200;", "Please arrive " + CONFIG.ARRIVE_EARLY_MINUTES + " minutes early",
+      "This gives us time to get you settled in so your appointment can start right on time.") +
+    infoBox("&#128222;", "Need to cancel or reschedule?",
+      'Please call us as soon as possible at <a href="' + telHref(CONFIG.PHONE) + '" style="color:' + K.magenta + ';font-weight:bold;text-decoration:none">' +
+      esc(CONFIG.PHONE) + "</a> so we can offer your time to another guest. You can also simply reply to this email." +
+      '<div style="margin-top:12px">' + button(telHref(CONFIG.PHONE), "Call " + esc(CONFIG.PHONE), false) + "</div>") +
+    infoBox("&#128205;", "Where to find us",
+      esc(CONFIG.ADDRESS) + "<br>" + esc(CONFIG.LANDMARKS) +
+      '<div style="margin-top:10px"><a href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(CONFIG.ADDRESS) +
+      '" style="color:' + K.magenta + ';font-weight:bold;text-decoration:none">Get directions &rarr;</a></div>') +
+
     (CONFIG.PROMO
-      ? '<p style="margin:16px 0 0;padding:12px 14px;background:#fdeef3;border-radius:8px;color:#a60f55"><strong>' + esc(CONFIG.PROMO) + "</strong></p>"
-      : "") +
-    '<p style="margin:16px 0 0;color:#8a5a6e;font-size:13px">' + esc(CONFIG.SALON_NAME) + "<br>" + esc(CONFIG.ADDRESS) + "</p>";
+      ? '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0 26px"><tr>' +
+        '<td align="center" style="background:' + K.ink + ";border:1.5px solid " + K.gold + ';border-radius:14px;padding:18px">' +
+        '<div style="font-family:' + K.serif + ";font-size:22px;color:" + K.goldLight + '">' + esc(CONFIG.PROMO) + "</div>" +
+        '<div style="font-size:13px;color:#f3dbe5;margin-top:4px">Applied at the salon — see you soon!</div>' +
+        "</td></tr></table>"
+      : '<div style="height:20px"></div>');
+
+  return layout("Your appointment on " + when + " — please arrive " + CONFIG.ARRIVE_EARLY_MINUTES + " minutes early.", body,
+    "Questions? Just reply to this email — it goes straight to the salon.");
 }
 
-function shell(title, inner) {
-  return '<div style="background:#faf3f5;padding:24px 12px;font-family:Helvetica,Arial,sans-serif">' +
-    '<div style="max-width:560px;margin:0 auto">' +
-    '<div style="background:#1a0d13;border-radius:14px 14px 0 0;padding:22px 24px;text-align:center">' +
-    '<div style="font-family:Georgia,serif;font-size:30px;color:#e7c46d;font-style:italic">Bini</div>' +
-    '<div style="font-size:11px;letter-spacing:.3em;color:#f6c6d8;margin-top:4px">HAIR &amp; BEAUTY SALON</div></div>' +
-    '<div style="background:#fff;border-radius:0 0 14px 14px;padding:24px;color:#2a1520;font-size:15px;line-height:1.55">' +
-    '<h1 style="margin:0 0 12px;font-family:Georgia,serif;font-weight:normal;color:#a60f55;font-size:22px">' + title + "</h1>" +
-    inner + "</div></div></div>";
+function ownerHtml(b, when) {
+  var first = esc(b.name.split(" ")[0]);
+  var reSubject = encodeURIComponent("Your appointment at Bini on " + when);
+  var sheetUrl = "";
+  try { sheetUrl = SpreadsheetApp.getActiveSpreadsheet().getUrl(); } catch (e) {}
+
+  var body =
+    '<div style="display:inline-block;background:' + K.magenta + ';color:#ffffff;font-size:11px;font-weight:bold;letter-spacing:2px;border-radius:999px;padding:5px 12px">NEW BOOKING</div>' +
+    '<h1 style="margin:12px 0 4px;font-family:' + K.serif + ";font-weight:normal;font-size:30px;color:" + K.ink + '">' + esc(b.name) + "</h1>" +
+    '<p style="margin:0;font-size:16px;color:' + K.muted + '">requested an appointment through your website.</p>' +
+    appointmentCard(b) +
+    '<div style="margin:0 0 6px">' +
+    button(telHref(b.phone), "&#128222; Call " + first, true) +
+    button(smsHref(b.phone), "&#128172; Text", false) +
+    button("mailto:" + esc(b.email) + "?subject=" + reSubject, "&#9993; Email", false) +
+    "</div>" +
+
+    sectionTitle("Services") + servicesList(b) +
+    notesBox(b, "Customer notes") +
+
+    sectionTitle("Contact") +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">' +
+    contactRow("Phone", '<a href="' + telHref(b.phone) + '" style="color:' + K.magenta + ';text-decoration:none;font-weight:bold">' + esc(b.phone) + "</a>") +
+    contactRow("Email", '<a href="mailto:' + esc(b.email) + '" style="color:' + K.magenta + ';text-decoration:none;font-weight:bold">' + esc(b.email) + "</a>") +
+    "</table>" +
+
+    infoBox("&#9989;", "Next step",
+      "Call, text or reply to confirm the time with " + first + ". Hitting <strong>Reply</strong> on this email writes straight to them.") +
+    (sheetUrl
+      ? '<p style="margin:16px 0 26px;font-size:14px;color:' + K.muted + '">All bookings are saved in your <a href="' + sheetUrl +
+        '" style="color:' + K.magenta + ';font-weight:bold">Bookings sheet</a>.</p>'
+      : '<div style="height:20px"></div>');
+
+  return layout(b.name + " — " + b.services.length + " service" + (b.services.length > 1 ? "s" : "") + " on " + when, body,
+    "Sent automatically by your website booking form.");
 }
+
+function contactRow(label, value) {
+  return '<tr><td width="80" style="padding:9px 0;border-bottom:1px solid ' + K.line + ";font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:" + K.muted + '">' + label + "</td>" +
+    '<td style="padding:9px 0;border-bottom:1px solid ' + K.line + ';font-size:16px">' + value + "</td></tr>";
+}
+
+// Plain-text versions (shown by mail apps that don't display HTML).
 
 function ownerText(b, when) {
-  return ["New appointment request from the website", "",
-    "Name: " + b.name, "Phone: " + b.phone, "Email: " + b.email, "When: " + when,
-    "Services:\n  - " + b.services.join("\n  - "), b.notes ? "Notes: " + b.notes : ""].join("\n");
+  return ["NEW BOOKING from your website", "",
+    b.name + " requested an appointment.", "",
+    "When:  " + when,
+    "Phone: " + b.phone,
+    "Email: " + b.email, "",
+    "Services:\n  - " + b.services.join("\n  - "),
+    b.notes ? "\nNotes: " + b.notes : "", "",
+    "Reply to this email to write to " + b.name.split(" ")[0] + " directly."].join("\n");
 }
 
 function customerText(b, when) {
-  return ["Hi " + b.name + ",", "", "We've received your appointment request at " + CONFIG.SALON_NAME + ".", "",
-    "When: " + when, "Services:\n  - " + b.services.join("\n  - "), b.notes ? "Notes: " + b.notes : "", "",
-    "Need to change or cancel? Reply to this email or call " + CONFIG.PHONE + ".", "",
-    CONFIG.SALON_NAME, CONFIG.ADDRESS].join("\n");
+  return ["Hi " + b.name.split(" ")[0] + ",", "",
+    "Thank you! We've received your appointment request at " + CONFIG.SALON_NAME + ".", "",
+    "When: " + when,
+    "Services:\n  - " + b.services.join("\n  - "),
+    b.notes ? "Your notes: " + b.notes : "", "",
+    "PLEASE ARRIVE " + CONFIG.ARRIVE_EARLY_MINUTES + " MINUTES EARLY so your appointment can start on time.", "",
+    "NEED TO CANCEL OR RESCHEDULE?",
+    "Please call us as soon as possible at " + CONFIG.PHONE + " so we can offer your time to another guest.",
+    "You can also reply to this email.", "",
+    "Where to find us:", CONFIG.ADDRESS, CONFIG.LANDMARKS, "",
+    CONFIG.PROMO ? CONFIG.PROMO + "\n" : "",
+    CONFIG.SALON_NAME, CONFIG.PHONE].join("\n");
 }
 
 // ---------- helpers ----------
@@ -220,9 +379,8 @@ function formatTime(hhmm) {
 }
 
 function formatDateLong(iso) {
-  var p = iso.split("-").map(Number);
-  var d = new Date(Date.UTC(p[0], p[1] - 1, p[2], 12)); // noon UTC: same calendar day everywhere in the US
-  return Utilities.formatDate(d, "UTC", "EEEE, MMMM d, yyyy");
+  var d = dateParts(iso);
+  return d.weekday + ", " + d.monthName + " " + d.day + ", " + d.year;
 }
 
 function esc(s) {
