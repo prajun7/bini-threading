@@ -8,7 +8,7 @@ window.BINI = {
    * See README.md -> "Set up booking emails". Looks like:
    * https://script.google.com/macros/s/XXXXXXXX/exec
    */
-  bookingUrl: "",
+  bookingUrl: "https://script.google.com/macros/s/AKfycbz2qL7aFSU5P0biqB9EB4bihKTiVkNZKQbFtSKKaFxui2nwWq0QMD74ULX2Gr8dnqmG/exec",
 
   name: "Bini Hair & Beauty Salon",
   phone: "205-587-4963",
