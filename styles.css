@@ -203,16 +203,9 @@ button {
 
 .brand {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 10px;
   text-decoration: none;
-}
-.brand__logo {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  flex: none;
-  box-shadow: 0 0 0 1px rgba(212, 173, 90, 0.5);
 }
 .brand__script {
   font-family: var(--font-script), cursive;
@@ -523,12 +516,13 @@ button {
 .about__logo {
   display: block;
   width: 100%;
-  max-width: 380px;
+  max-width: 460px;
   height: auto;
-  aspect-ratio: 1;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
   border-radius: 50%;
   margin-inline: auto;
-  box-shadow: 0 0 0 10px var(--ink), 0 0 0 11px rgba(212, 173, 90, 0.45), 0 0 80px 10px rgba(200, 29, 107, 0.35);
+  box-shadow: 0 0 0 10px var(--ink), 0 0 0 11px rgba(212, 173, 90, 0.45), 0 0 90px 12px rgba(200, 29, 107, 0.35);
 }
 .about h2 {
   margin-bottom: 20px;
@@ -936,17 +930,6 @@ button {
   flex-wrap: wrap;
   align-items: center;
 }
-.footer__brand {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-.footer__logo {
-  width: 80px;
-  height: 80px;
-  border-radius: 50%;
-  flex: none;
-}
 .footer__sub {
   margin: 0;
   font-family: var(--font-display), serif;
@@ -990,7 +973,7 @@ button {
     grid-template-columns: minmax(0, 1fr);
   }
   .about__logo {
-    max-width: 260px;
+    max-width: 320px;
   }
   .booking__intro {
     position: static;
