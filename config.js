@@ -13,6 +13,7 @@ window.BINI = {
   name: "Bini Hair & Beauty Salon",
   phone: "205-587-4963",
   email: "binihairsalon1220@gmail.com",
+  facebook: "https://www.facebook.com/people/Bini-Hair-Beauty/61590422074951/", // "" hides the Facebook links
   address: {
     line1: "1220 Concord Avenue",
     city: "Richmond",

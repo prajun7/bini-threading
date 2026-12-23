@@ -54,6 +54,10 @@
   $$("[data-tel]").forEach(function (a) { a.href = "tel:" + C.phone; if (!a.children.length) a.textContent = C.phone; });
   $$("[data-phone]").forEach(function (s) { s.textContent = C.phone; });
   $$("[data-mail]").forEach(function (a) { a.href = "mailto:" + C.email; a.textContent = C.email; });
+  $$("[data-facebook]").forEach(function (a) {
+    if (C.facebook) a.href = C.facebook;
+    else a.hidden = true;
+  });
   $("#address").innerHTML = "";
   $("#address").append(el("strong", { text: addr.line1 }), el("br"), addr.city + ", " + addr.state + " " + addr.zip, el("br"), addr.center);
   $("#footer-addr").innerHTML = "";
